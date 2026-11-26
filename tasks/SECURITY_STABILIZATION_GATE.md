@@ -1,7 +1,7 @@
 # SECURITY & STABILIZATION GATE — DTEK Core
 
 `Тип: blocking release gate, не продуктовый Sprint`  
-`Статус: IN PROGRESS / STAB-01 COMPLETE — STAB-02 NEXT`
+`Статус: IN PROGRESS / STAB-02 COMPLETE — STAB-03 NEXT`
 `Дата подготовки: 24.08.2026`  
 `Дата старта: 06.11.2026`
 `Исходная стадия: Functional pre-pilot MVP`  
@@ -24,7 +24,7 @@ Connector Runtime.
 
 ```text
 Functional pre-pilot MVP
-  -> Security & Stabilization Gate (IN PROGRESS / STAB-02 NEXT)
+  -> Security & Stabilization Gate (IN PROGRESS / STAB-03 NEXT)
   -> authenticated release evidence
   -> PILOT READY decision
 ```
@@ -60,8 +60,8 @@ Cloud migration parity в ходе аудита повторно не подтв
 | Environment project ref | `.env.local` hostname совпадает с linked project ref |
 | CLI | Supabase CLI `2.106.0`; обновление до `3.x` сознательно не выполнялось в Gate |
 | Migration parity | `PASS`: local/remote `001–020` совпадают после SEC-01 cloud apply |
-| Текущая migration parity | `PASS`: local/remote `001–026` совпадают после STAB-01 09.11.2026 |
-| Следующая migration | `027`; использовать только для следующей schema-changing Gate task |
+| Текущая migration parity | `PASS`: local/remote `001–027` совпадают после STAB-02 26.11.2026 |
+| Следующая migration | `028`; использовать только для следующей schema-changing Gate task |
 | Изменения после аудита | Product/roadmap/docs only; app, RLS и migrations не менялись |
 | Git baseline | `develop` синхронизирован с `origin/develop` на `5fbc931`; пользовательская `output/` не затрагивается |
 | Managed backup / restore point | `UNAVAILABLE`: Free Plan не включает project backups; подтверждено владельцем в Dashboard 06.11.2026 |
@@ -272,6 +272,23 @@ validated pending invitation
 profile не получает tenant access. Повторный вызов не должен принять одно
 приглашение дважды или переместить пользователя между tenants.
 
+Migration 027 добавила authenticated `accept_invitation_atomic(...)`. RPC
+использует `auth.uid()`, подтверждённый email из `auth.users`, блокирует profile
+и invitation, запрещает owner/blocked/cross-tenant переходы и одной транзакцией
+активирует membership, отмечает invitation как accepted и создаёт
+`invitation.accepted`. `anon` и `service_role` не имеют EXECUTE. Server Action
+оставляет signup/sign-in внешним шагом, но вызывает membership transition через
+user-scoped client; signup без session сохраняет pending invitation и допускает
+безопасный повтор после подтверждения email.
+
+Focused integration и flow tests проверяют happy path, idempotent retry,
+concurrent accept с одним audit event, rollback, invited/same-tenant profile,
+cross-tenant/owner/blocked/mismatched email, expired/revoked/malformed token,
+неподтверждённый email, `anon`/`service_role` и sign-out после ошибки RPC. DB
+lint, SEC-02 regression, type-check, lint и production build прошли. Migration
+применена в Cloud; linked parity `001–027` подтверждён 26.11.2026.
+Authenticated browser QA остаётся частью `STAB-05`.
+
 ### STAB-03 — Real Supabase TypeScript Types
 
 - после финальных Gate migrations сгенерировать `types/database.ts` из linked
@@ -357,8 +374,8 @@ constraints, чтобы не генерировать их дважды. Securit
 - [x] Разблокировка восстанавливает только права назначенной роли.
 - [x] Object ↔ Risk relation требует один active tenant для обеих сторон.
 - [x] Trust Graph relation требует один active tenant для relation и endpoints.
-- [ ] Organization DB flow не оставляет partial state.
-- [ ] Invitation membership transition atomic, single-use и retry-safe.
+- [x] Organization DB flow не оставляет partial state.
+- [x] Invitation membership transition atomic, single-use и retry-safe.
 - [ ] Service role остаётся только server-side и не подменяет tenant checks.
 - [ ] Security errors не раскрывают UUID, policy details, tokens или raw DB errors.
 - [x] Security Audit Log фиксирует privileged membership transitions безопасно.
@@ -450,8 +467,8 @@ checklists остаются источниками подробных cases:
 ## 12. Definition Of Done
 
 - [x] SEC-01–SEC-04 реализованы и имеют negative DB-level tests.
-- [ ] STAB-01–STAB-05 выполнены и задокументированы (STAB-01 завершён).
-- [x] Cloud/local migration parity подтверждён после STAB-01 (`001–026`).
+- [ ] STAB-01–STAB-05 выполнены и задокументированы (STAB-01–STAB-02 завершены).
+- [x] Cloud/local migration parity подтверждён после STAB-02 (`001–027`).
 - [ ] Реальные Supabase types отражают production schema.
 - [ ] `npm run type-check` — PASS.
 - [ ] `npm run lint` — PASS.
@@ -508,5 +525,5 @@ evidence не считается прохождением Gate. Любой не�
 5. начать с preflight и SEC-01 без нового полного стратегического аудита.
 
 Команда получена 06.11.2026. Preflight завершён: linked parity и integrity-
-verified logical backup подтверждены. SEC-01–SEC-04 и STAB-01 реализованы; Gate
-имеет статус `IN PROGRESS / STAB-01 COMPLETE — STAB-02 NEXT`.
+verified logical backup подтверждены. SEC-01–SEC-04 и STAB-01–STAB-02
+реализованы; Gate имеет статус `IN PROGRESS / STAB-02 COMPLETE — STAB-03 NEXT`.

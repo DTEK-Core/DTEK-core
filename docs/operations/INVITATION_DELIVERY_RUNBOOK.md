@@ -36,8 +36,8 @@ owner -> /users -> Создать приглашение
       -> owner копирует ссылку и передаёт адресату
       -> адресат открывает /invite/{token} без существующей сессии
       -> задаёт имя, фамилию и пароль
-      -> профиль привязывается к организации и назначенной роли
-      -> invitation получает status=accepted
+      -> authenticated RPC атомарно привязывает профиль и назначенную роль
+      -> invitation получает status=accepted в той же транзакции
       -> пользователь попадает в Dashboard
 ```
 
@@ -123,6 +123,10 @@ Invite link является bearer secret: любой получивший сс
 - В клиент не передаются service role key, internal IDs или raw Supabase error.
 - События `invitation.sent`, `invitation.accepted` и `invitation.cancelled`
   записываются в Security Audit Log.
+- `accept_invitation_atomic(...)` использует подтверждённый Auth email,
+  блокирует profile/invitation и недоступна `anon`/`service_role`.
+- Signup без session не потребляет invitation: после подтверждения email
+  пользователь безопасно повторяет accept-flow.
 - Маршрут `/invite/{token}` публичен только для открытия invitation и имеет
   in-memory MVP rate limit 10 запросов за 60 секунд на instance/IP.
 - После добавления distributed/multi-instance runtime in-memory limiter должен

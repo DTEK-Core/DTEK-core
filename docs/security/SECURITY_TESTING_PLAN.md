@@ -137,6 +137,7 @@ curl -X POST https://domain/api/test \
 | T6.7 | Завершённый импорт рисков | `import.risks_completed`, инициатор и link counters |
 | T6.8 | Commit не прошёл validation | `import.failed` без содержимого исходных строк |
 | T6.9 | Разблокировка пользователя | `user.unblocked` |
+| T6.10 | Принятие приглашения | `invitation.accepted` один раз, без token в metadata |
 
 Focused automated test SEC-01:
 
@@ -196,6 +197,17 @@ config и audit event; запрет direct INSERT; repeat/concurrent single-winn
 отказ для anon, service role и недопустимых profile states; полный rollback при
 ошибке config или audit insert. Временные ACL и fixtures восстанавливаются в
 cleanup, облачная база не изменяется.
+
+Focused automated test STAB-02:
+
+```bash
+npm run test:stability:stab02
+```
+
+Suite проверяет atomic membership transition, idempotent/concurrent retry,
+rollback, подтверждённый Auth email, cross-tenant/blocked/owner/expired/revoked
+denial, ограничения `anon`/`service_role` и безопасный signup retry. Временные
+ACL и fixtures восстанавливаются в cleanup, облачная база не изменяется.
 
 ---
 

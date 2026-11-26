@@ -287,6 +287,16 @@ CREATE POLICY "invite_allowed" ON invitations
 | `018_risk_workflow.sql` | Immutable `risk_comments`, `risk_activity` + tenant RLS |
 | `019_security_events_privileged_read.sql` | Audit Log SELECT ограничен owner/admin на уровне RLS |
 | `020_profile_privilege_boundaries.sql` | Запрет direct profile UPDATE, self/member RPC и атомарный audit |
+| `021_blocked_membership_enforcement.sql` – `022_blocked_profile_reactivation_guard.sql` | Blocked membership не получает tenant access и не реактивируется обходным update |
+| `023_object_risk_tenant_constraints.sql` – `025_graph_tenant_constraints.sql` | DB-level tenant integrity для Object ↔ Risk и Trust Graph |
+| `026_atomic_organization_creation.sql` | Atomic organization, owner membership, config и audit RPC |
+| `027_atomic_invitation_acceptance.sql` | Atomic invitation consume, membership activation и audit RPC |
+
+`accept_invitation_atomic(...)` доступна только `authenticated`, использует
+`auth.uid()` и подтверждённый email из `auth.users`, блокирует profile и
+invitation через row locks и не полагается на service-role как authorization
+boundary. Повтор успешного вызова для той же membership безопасно возвращает
+organization ID без второго audit event.
 
 ---
 

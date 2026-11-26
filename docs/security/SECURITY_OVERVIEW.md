@@ -114,6 +114,7 @@ audit и recovery gates.
 | Object ↔ Risk tenant invariant (migrations 023–024) | Security Gate SEC-03 | ✅ linked parity `001–024`; browser QA pending |
 | Trust Graph endpoint tenant invariant (migration 025) | Security Gate SEC-04 | ✅ linked parity `001–025`; browser QA pending |
 | Atomic organization creation (migration 026) | Security Gate STAB-01 | ✅ linked parity `001–026`; browser QA pending |
+| Atomic invitation acceptance (migration 027) | Security Gate STAB-02 | ✅ linked parity `001–027`; browser QA pending |
 | Environment Health Check без secrets/raw errors, owner/admin | S14 | ✅ |
 | Monitoring/Error Handling Plan с redaction и incident severity | S14 | ✅ |
 | Connector Security Model specification | S15 | ✅; runtime gates pending |
@@ -149,6 +150,10 @@ Invitation Delivery в Sprint 14 использует manual link как офи�
 path. `/invite/{token}` доступен без auth cookie, но rate-limited; token
 валидируется до DB query и не содержит internal IDs. Accept-flow не
 переносит аккаунт между организациям, а audit metadata не содержит token.
+Migration 027 выполняет membership activation, single-use invitation consume и
+`invitation.accepted` одной authenticated транзакцией; identity берётся из
+`auth.uid()` и подтверждённого `auth.users.email`, а signup без session не
+предоставляет tenant access до безопасного повторного вызова.
 Полный contract описан в
 [`INVITATION_DELIVERY_RUNBOOK.md`](../operations/INVITATION_DELIVERY_RUNBOOK.md).
 

@@ -143,6 +143,9 @@ current_user_role() -- возвращает role текущего пользов
 - unblock сохраняет назначенную роль, но требует новой аутентификации.
 - invitation acceptance не может реактивировать blocked profile: migration 022
   разрешает blocked → active только доверенному membership RPC.
+- migration 027 разрешает принять invitation только самому подтверждённому
+  Auth-пользователю с совпадающим email; owner и foreign tenant membership
+  отклоняются, а назначенная invitation role применяется атомарно.
 
 ### Скрытие элементов UI
 

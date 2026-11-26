@@ -5,6 +5,26 @@
 
 ---
 
+## Security Gate STAB-02 — 2026-11-26
+
+- Migration 027 добавила authenticated `SECURITY DEFINER` RPC
+  `accept_invitation_atomic(...)`: membership activation, single-use invitation
+  consumption и `invitation.accepted` создаются одной транзакцией.
+- RPC связывает caller с подтверждённым email из `auth.users`, блокирует profile
+  и invitation, отклоняет owner/blocked/cross-tenant/expired/revoked/mismatched
+  сценарии и недоступна для `anon`/`service_role`.
+- Accept Server Action переведена с отдельных service-role mutations на
+  user-scoped RPC. Signup без session оставляет invitation pending и допускает
+  безопасный retry после подтверждения email; ошибочный RPC завершает session.
+- Focused DB/flow tests подтвердили idempotent и concurrent retry, единственный
+  audit event, rollback при audit failure и negative security cases. SEC-02
+  regression, DB lint, type-check, lint и production build прошли.
+- Migration 027 применена в Supabase Cloud; linked parity `001–027`
+  подтверждён 26.11.2026. Следующая задача Gate — `STAB-03 — Real Supabase
+  TypeScript Types`; authenticated browser QA остаётся `PENDING` до STAB-05.
+
+---
+
 ## Security Gate STAB-01 — 2026-11-09
 
 - Migration 026 добавила authenticated SECURITY DEFINER RPC

@@ -541,6 +541,11 @@ CREATE INDEX idx_invitations_status ON invitations(status) WHERE status = 'pendi
 - Роль `owner` не может быть указана при приглашении — владелец назначается только при создании организации.
 - Приглашение действительно 7 дней, после чего автоматически переходит в статус `expired`.
 - Токен используется в ссылке приглашения: `/invite/<token>`.
+- Migration 027 принимает invitation через authenticated
+  `accept_invitation_atomic(token, full_name)`: profile membership, invitation
+  status и audit event изменяются одной транзакцией с row locking.
+- Caller identity и email берутся из `auth.uid()`/`auth.users`; token не
+  раскрывает organization/profile UUID и не записывается в audit metadata.
 
 ---
 

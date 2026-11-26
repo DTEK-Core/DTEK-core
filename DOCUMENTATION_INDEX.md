@@ -1,13 +1,13 @@
 # DOCUMENTATION_INDEX.md — DTEK Platform / DTEK Core
 
 `Статус: актуальный`  
-`Дата: 09.11.2026`
+`Дата: 26.11.2026`
 
 Единая карта источников истины. Статусы возможностей всегда проверять по коду,
 миграциям и этому разделению:
 
 - **IMPLEMENTED** — DTEK Business foundation Sprint 01–15;
-- **CURRENT** — Security & Stabilization Gate, `IN PROGRESS / STAB-01 COMPLETE — STAB-02 NEXT`;
+- **CURRENT** — Security & Stabilization Gate, `IN PROGRESS / STAB-02 COMPLETE — STAB-03 NEXT`;
 - **PLANNED** — Sprint 16–35 и DTEK Platform evolution;
 - **FUTURE** — capabilities вне первого Platform MVP.
 

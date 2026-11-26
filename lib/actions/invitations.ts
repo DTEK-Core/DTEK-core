@@ -8,6 +8,7 @@ import { AcceptInvitationSchema, InviteSchema } from '@/lib/validation/schemas';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createSecurityEvent } from '@/lib/security/audit';
 import { isValidInvitationToken } from '@/lib/invitations/token';
+import { completeInvitationAcceptance } from '@/lib/invitations/acceptance-flow';
 
 interface CallerProfile {
   id: string;
@@ -221,19 +222,19 @@ export async function acceptInvitation(
 
   const inv = invRaw as unknown as InvitationRow | null;
 
-  if (!inv || inv.status !== 'pending' || new Date(inv.expires_at) < new Date()) {
+  if (
+    !inv
+    || (inv.status !== 'pending' && inv.status !== 'accepted')
+    || (inv.status === 'pending' && new Date(inv.expires_at) < new Date())
+  ) {
     return { error: 'Приглашение недействительно или срок действия истёк' };
   }
 
-  // Sign up or sign in
   const supabase = await createClient();
-  let userId: string;
-  let profileOrganizationId: string | null;
-  let signedInExistingAccount = false;
 
   const { data: existingProfileRaw, error: existingProfileError } = await service
     .from('profiles')
-    .select('id, organization_id, status')
+    .select('id, status')
     .eq('email', inv.email)
     .limit(1)
     .maybeSingle();
@@ -243,100 +244,70 @@ export async function acceptInvitation(
   }
 
   const existingProfile = existingProfileRaw as unknown as (
-    { id: string; organization_id: string | null; status: string } | null
+    { id: string; status: string } | null
   );
 
-  if (existingProfile) {
-    if (existingProfile.status === 'blocked') {
-      return { error: ACCOUNT_ACCESS_DENIED_MESSAGE };
-    }
-
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-      email: inv.email,
-      password: parsed.data.password,
-    });
-    if (signInError) return { error: 'Неверный пароль для существующего аккаунта' };
-    if (signInData.user.id !== existingProfile.id) {
-      return { error: 'Не удалось подтвердить аккаунт' };
-    }
-    userId = signInData.user.id;
-    profileOrganizationId = existingProfile.organization_id;
-    signedInExistingAccount = true;
-  } else {
-    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-      email: inv.email,
-      password: parsed.data.password,
-      options: {
-        data: {
-          full_name: `${parsed.data.firstName} ${parsed.data.lastName}`.trim(),
-        },
-      },
-    });
-
-    if (signUpError) return { error: 'Не удалось создать аккаунт. Попробуйте ещё раз.' };
-    if (!signUpData.user) return { error: 'Не удалось создать аккаунт' };
-    userId = signUpData.user.id;
-
-    const { data: profileRaw, error: profileLookupError } = await service
-      .from('profiles')
-      .select('organization_id')
-      .eq('id', userId)
-      .single();
-
-    const profile = profileRaw as unknown as { organization_id: string | null } | null;
-    if (profileLookupError || !profile) {
-      return { error: 'Не удалось подготовить профиль. Попробуйте ещё раз.' };
-    }
-    profileOrganizationId = profile.organization_id;
-  }
-
-  if (profileOrganizationId && profileOrganizationId !== inv.organization_id) {
-    return { error: 'Этот аккаунт уже привязан к другой организации' };
+  if (existingProfile?.status === 'blocked') {
+    return { error: ACCOUNT_ACCESS_DENIED_MESSAGE };
   }
 
   const fullName = `${parsed.data.firstName} ${parsed.data.lastName}`.trim();
-
-  const { data: updatedProfile, error: profileUpdateError } = await service
-    .from('profiles')
-    .update({
-      full_name: fullName,
-      organization_id: inv.organization_id,
-      role: inv.role,
-      status: 'active',
-    } as never)
-    .eq('id', userId)
-    .neq('status', 'blocked')
-    .select('id')
-    .maybeSingle();
-
-  if (profileUpdateError || !updatedProfile) {
-    if (signedInExistingAccount) {
+  const result = await completeInvitationAcceptance(existingProfile?.id ?? null, {
+    signIn: async () => {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: inv.email,
+        password: parsed.data.password,
+      });
+      return {
+        failed: Boolean(error),
+        userId: data.user?.id ?? null,
+        hasSession: Boolean(data.session),
+      };
+    },
+    signUp: async () => {
+      const { data, error } = await supabase.auth.signUp({
+        email: inv.email,
+        password: parsed.data.password,
+        options: { data: { full_name: fullName } },
+      });
+      return {
+        failed: Boolean(error),
+        userId: data.user?.id ?? null,
+        hasSession: Boolean(data.session),
+      };
+    },
+    accept: async () => {
+      const { data, error } = await supabase.rpc(
+        'accept_invitation_atomic' as never,
+        { p_token: token, p_full_name: fullName } as never,
+      );
+      return {
+        failed: Boolean(error),
+        organizationId: typeof data === 'string' ? data : null,
+      };
+    },
+    signOut: async () => {
       await supabase.auth.signOut({ scope: 'global' });
+    },
+  });
+
+  if (!result.ok) {
+    if (result.reason === 'sign_in_failed') {
+      return { error: 'Неверный пароль для существующего аккаунта' };
     }
-    return { error: 'Не удалось добавить пользователя в организацию' };
-  }
-
-  const { data: acceptedRaw, error: invitationUpdateError } = await service
-    .from('invitations')
-    .update({ status: 'accepted' } as never)
-    .eq('id', inv.id)
-    .eq('status', 'pending')
-    .select('id')
-    .maybeSingle();
-
-  if (invitationUpdateError || !acceptedRaw) {
+    if (result.reason === 'sign_up_failed') {
+      return { error: 'Не удалось создать аккаунт. Попробуйте ещё раз.' };
+    }
+    if (result.reason === 'account_mismatch') {
+      return { error: 'Не удалось подтвердить аккаунт' };
+    }
+    if (result.reason === 'confirmation_required') {
+      return {
+        error: 'Подтвердите email, затем повторно откройте приглашение и войдите с созданным паролем.',
+      };
+    }
     return { error: 'Не удалось завершить принятие приглашения' };
   }
-
-  await createSecurityEvent({
-    organizationId: inv.organization_id,
-    actorId:        userId,
-    actorEmail:     inv.email,
-    eventType:      'invitation.accepted',
-    targetType:     'invitation',
-    targetId:       inv.id,
-    metadata:       { email: inv.email, role: inv.role },
-  });
 
   redirect('/dashboard');
 }
